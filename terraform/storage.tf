@@ -5,9 +5,9 @@ resource "yandex_ydb_database_serverless" "db" {
 }
 
 resource "yandex_storage_bucket" "notes" {
-  bucket     = "${var.prefix}-notes"
-  access_key = yandex_iam_service_account_static_access_key.sa_key.access_key
-  secret_key = yandex_iam_service_account_static_access_key.sa_key.secret_key
+  bucket        = "${var.prefix}-notes"
+  access_key    = yandex_iam_service_account_static_access_key.sa_key.access_key
+  secret_key    = yandex_iam_service_account_static_access_key.sa_key.secret_key
   force_destroy = true
 
   anonymous_access_flags {
@@ -31,7 +31,7 @@ resource "yandex_storage_bucket" "notes" {
   }
 
   depends_on = [
-    yandex_resourcemanager_folder_iam_member.sa_roles["storage.editor"],
+    yandex_resourcemanager_folder_iam_member.sa_roles["storage.admin"],
     yandex_iam_service_account_static_access_key.sa_key,
     time_sleep.wait_iam,
   ]
@@ -63,7 +63,7 @@ resource "yandex_message_queue" "jobs" {
   })
 
   depends_on = [
-    yandex_resourcemanager_folder_iam_member.sa_roles["storage.editor"],
+    yandex_resourcemanager_folder_iam_member.sa_roles["ymq.admin"],
     yandex_iam_service_account_static_access_key.sa_key,
     time_sleep.wait_iam,
   ]

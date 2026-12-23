@@ -1,3 +1,4 @@
+
 resource "yandex_container_registry" "reg" {
   name      = "${var.prefix}-registry"
   folder_id = var.folder_id
@@ -5,21 +6,39 @@ resource "yandex_container_registry" "reg" {
 
 locals {
   src_dir = "${path.module}/../src"
+
   web_files = setunion(
     fileset(local.src_dir, "go.*"),
     fileset(local.src_dir, "internal/**"),
     fileset(local.src_dir, "cmd/web/**"),
     fileset(local.src_dir, "docker/web.Dockerfile"),
   )
+
   worker_files = setunion(
     fileset(local.src_dir, "go.*"),
     fileset(local.src_dir, "internal/**"),
     fileset(local.src_dir, "cmd/worker/**"),
     fileset(local.src_dir, "docker/worker.Dockerfile"),
   )
-  web_hash     = substr(sha1(join("", [for f in local.web_files : filesha256("${local.src_dir}/${f}")])), 0, 16)
-  worker_hash  = substr(sha1(join("", [for f in local.worker_files : filesha256("${local.src_dir}/${f}")])), 0, 16)
-  web_image    = "cr.yandex/${yandex_container_registry.reg.id}/${var.prefix}-web:${local.web_hash}"
+
+  web_hash = substr(
+    sha1(join("", [
+      for f in local.web_files : filesha256("${local.src_dir}/${f}")
+    ])),
+    0,
+    16
+  )
+
+  worker_hash = substr(
+    sha1(join("", [
+      for f in local.worker_files : filesha256("${local.src_dir}/${f}")
+    ])),
+    0,
+    16
+  )
+
+  web_image = "cr.yandex/${yandex_container_registry.reg.id}/${var.prefix}-web:${local.web_hash}"
+
   worker_image = "cr.yandex/${yandex_container_registry.reg.id}/${var.prefix}-worker:${local.worker_hash}"
 
   common_env = {
@@ -33,28 +52,130 @@ locals {
   }
 }
 
-resource "terraform_data" "build_web" {
-  triggers_replace = [local.web_hash]
-  depends_on       = [yandex_container_registry.reg]
+resource "terraform_data" "build_images" {
+  triggers_replace = [
+    local.web_hash,
+    local.worker_hash,
+  ]
+
+  depends_on = [
+    yandex_container_registry.reg
+  ]
+
   provisioner "local-exec" {
+    interpreter = ["/bin/bash", "-c"]
+
     command = <<-EOT
-      set -e
-      export BUILDX_NO_DEFAULT_ATTESTATIONS=1
-      docker build --provenance=false -f ${local.src_dir}/docker/web.Dockerfile -t ${local.web_image} ${local.src_dir}
-      docker push ${local.web_image}
+      set -Eeuo pipefail
+
+      if [ -z "$YC_TOKEN" ]; then
+        echo "YC_TOKEN is not set"
+        exit 1
+      fi
+
+      umask 077
+
+      export DOCKER_CONFIG="$(mktemp -d)"
+
+      BUILDER_NAME="lecture-scribe-buildkit"
+
+      cleanup() {
+        echo "Cleaning up temporary BuildKit builder..."
+
+        docker buildx rm "$BUILDER_NAME" >/dev/null 2>&1 || true
+
+        rm -rf "$DOCKER_CONFIG"
+      }
+
+      trap cleanup EXIT
+
+      # Remove a leftover builder from an interrupted previous run.
+      if docker buildx inspect "$BUILDER_NAME" >/dev/null 2>&1; then
+        docker buildx rm "$BUILDER_NAME"
+      fi
+
+      echo "Logging in to Yandex Container Registry..."
+
+      printf '%s' "$YC_TOKEN" | docker login \
+        --username iam \
+        --password-stdin \
+        cr.yandex
+
+      echo "Creating isolated BuildKit builder..."
+
+      docker buildx create \
+        --name "$BUILDER_NAME" \
+        --driver docker-container \
+        --use
+
+      docker buildx inspect "$BUILDER_NAME" --bootstrap
+
+      echo "Building and pushing WEB image..."
+
+      docker buildx build \
+        --no-cache \
+        --provenance=false \
+        --push \
+        -f "${local.src_dir}/docker/web.Dockerfile" \
+        -t "${local.web_image}" \
+        "${local.src_dir}"
+
+      echo "WEB image successfully pushed."
+
+      echo "Building and pushing WORKER image..."
+
+      docker buildx build \
+        --no-cache \
+        --provenance=false \
+        --push \
+        -f "${local.src_dir}/docker/worker.Dockerfile" \
+        -t "${local.worker_image}" \
+        "${local.src_dir}"
+
+      echo "WORKER image successfully pushed."
+
+      echo "Both images successfully built and pushed."
     EOT
   }
 }
 
-resource "terraform_data" "build_worker" {
-  triggers_replace = [local.worker_hash]
-  depends_on       = [yandex_container_registry.reg]
+# Remove images before deleting the registry.
+resource "terraform_data" "cleanup_registry_images" {
+  input = yandex_container_registry.reg.id
+
+  depends_on = [
+    yandex_container_registry.reg
+  ]
+
   provisioner "local-exec" {
+    when        = destroy
+    interpreter = ["/bin/bash", "-c"]
+
     command = <<-EOT
-      set -e
-      export BUILDX_NO_DEFAULT_ATTESTATIONS=1
-      docker build --provenance=false -f ${local.src_dir}/docker/worker.Dockerfile -t ${local.worker_image} ${local.src_dir}
-      docker push ${local.worker_image}
+      set -eu
+
+      REGISTRY_ID="${self.input}"
+
+      echo "Cleaning Docker images from registry: $REGISTRY_ID"
+
+      while true; do
+        IMAGE_IDS="$(yc container image list \
+          --registry-id "$REGISTRY_ID" \
+          --format json | jq -r '.[].id')"
+
+        if [ -z "$IMAGE_IDS" ]; then
+          break
+        fi
+
+        while IFS= read -r IMAGE_ID; do
+          [ -z "$IMAGE_ID" ] && continue
+
+          echo "Deleting image: $IMAGE_ID"
+          yc container image delete "$IMAGE_ID"
+        done <<< "$IMAGE_IDS"
+      done
+
+      echo "Registry images successfully deleted."
     EOT
   }
 }
@@ -79,6 +200,7 @@ resource "yandex_serverless_container" "web" {
     environment_variable = "S3_ACCESS_KEY_ID"
     key                  = "access_key"
   }
+
   secrets {
     id                   = yandex_lockbox_secret.s3.id
     version_id           = yandex_lockbox_secret_version.s3.id
@@ -87,7 +209,8 @@ resource "yandex_serverless_container" "web" {
   }
 
   depends_on = [
-    terraform_data.build_web,
+    terraform_data.build_images,
+    terraform_data.cleanup_registry_images,
     time_sleep.wait_iam,
     yandex_lockbox_secret_version.s3,
   ]
@@ -113,6 +236,7 @@ resource "yandex_serverless_container" "worker" {
     environment_variable = "S3_ACCESS_KEY_ID"
     key                  = "access_key"
   }
+
   secrets {
     id                   = yandex_lockbox_secret.s3.id
     version_id           = yandex_lockbox_secret_version.s3.id
@@ -121,7 +245,8 @@ resource "yandex_serverless_container" "worker" {
   }
 
   depends_on = [
-    terraform_data.build_worker,
+    terraform_data.build_images,
+    terraform_data.cleanup_registry_images,
     time_sleep.wait_iam,
     yandex_lockbox_secret_version.s3,
   ]
@@ -143,16 +268,22 @@ resource "yandex_function_trigger" "jobs" {
     visibility_timeout = 900
   }
 
-  depends_on = [time_sleep.wait_iam]
+  depends_on = [
+    time_sleep.wait_iam
+  ]
 }
 
 resource "yandex_api_gateway" "gw" {
   name = "${var.prefix}-gw"
+
   spec = templatefile("${path.module}/apigw.yaml.tftpl", {
     container_id       = yandex_serverless_container.web.id
     service_account_id = yandex_iam_service_account.sa.id
   })
-  depends_on = [time_sleep.wait_iam]
+
+  depends_on = [
+    time_sleep.wait_iam
+  ]
 }
 
 resource "time_sleep" "wait_iam" {

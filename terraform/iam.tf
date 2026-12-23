@@ -7,7 +7,7 @@ resource "yandex_resourcemanager_folder_iam_member" "sa_roles" {
   for_each = toset([
     "ydb.editor",
     "ymq.admin",
-    "storage.editor",
+    "storage.admin",
     "ai.speechkit-stt.user",
     "ai.languageModels.user",
     "lockbox.payloadViewer",
