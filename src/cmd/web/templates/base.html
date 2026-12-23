@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{block "title" .}}Генератор конспектов лекций{{end}}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1 { font-size: 1.5rem; }
+    a { color: #0b57d0; }
+    form { display: grid; gap: 1rem; max-width: 640px; }
+    input[type=text] { width: 100%; padding: .5rem; font-size: 1rem; box-sizing: border-box; }
+    button { padding: .6rem 1.2rem; font-size: 1rem; cursor: pointer; width: fit-content; }
+    .error { color: #b3261e; }
+    table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+    th, td { border: 1px solid #ddd; padding: .5rem; text-align: left; vertical-align: top; }
+    th { background: #f5f5f5; }
+    .mono { font-family: monospace; font-size: .8rem; word-break: break-all; }
+    .url { word-break: break-all; max-width: 260px; }
+    .status { padding: .15rem .5rem; border-radius: .5rem; white-space: nowrap; }
+    .status.queued { background: #eee; }
+    .status.processing { background: #fff3cd; }
+    .status.done { background: #d7f5dd; }
+    .status.error { background: #fbdedb; }
+    .toolbar { margin: 1rem 0; display: flex; gap: 1rem; }
+  </style>
+</head>
+<body>
+  {{block "content" .}}{{end}}
+</body>
+</html>

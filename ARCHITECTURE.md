@@ -117,7 +117,7 @@ sequenceDiagram
         W->>S3: PUT tmp/{id}/transcript.txt
         W->>L: map: саммари кусков (yandexgpt-lite)
         W->>L: reduce: итоговый конспект (yandexgpt)
-        W->>W: fpdf2: PDF (название + конспект)
+        W->>W: go-pdf/fpdf: PDF (название + конспект)
         W->>S3: PUT pdf/{id}.pdf
         W->>DB: status=done, pdf_key
         W->>S3: DELETE tmp/{id}/*
@@ -263,6 +263,10 @@ Serverless-БД `vvot16-db`, таблица `jobs` (создаётся прил�
 VPC не используется: YDB, YMQ, S3, SpeechKit, AI Studio доступны через
 публичные endpoint'ы, контейнерам привязка к сети не нужна. Cloud Functions
 не используются (см. выше).
+
+Язык реализации — Go: статический бинарь без рантайма, образ ~80 МБ и
+холодный старт десятки миллисекунд (заметно для отзывчивости веб-формы).
+PDF с кириллицей — go-pdf/fpdf со встроенным TTF-шрифтом DejaVu.
 
 ## 8. Соответствие требованиям
 

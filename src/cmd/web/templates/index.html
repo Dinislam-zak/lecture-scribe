@@ -1,0 +1,15 @@
+{{define "title"}}Генератор конспектов лекций{{end}}
+{{define "content"}}
+<h1>Генератор конспектов лекций</h1>
+{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+<form method="post" action="/jobs">
+  <label>Название лекции
+    <input type="text" name="title" value="{{.Title}}" required maxlength="300">
+  </label>
+  <label>Ссылка на видео (Яндекс Диск, MP4)
+    <input type="text" name="url" value="{{.URL}}" required maxlength="2048">
+  </label>
+  <button type="submit">Создать конспект</button>
+</form>
+<p><a href="/jobs">Список задач</a></p>
+{{end}}

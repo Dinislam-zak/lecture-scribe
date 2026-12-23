@@ -1,0 +1,43 @@
+{{define "title"}}Задачи — Генератор конспектов{{end}}
+{{define "content"}}
+<h1>Задачи</h1>
+<div class="toolbar">
+  <a href="/jobs">Обновить</a>
+  <a href="/">Новая задача</a>
+</div>
+{{if .Jobs}}
+<table>
+  <thead>
+    <tr>
+      <th>Создана (МСК)</th>
+      <th>ID</th>
+      <th>Название лекции</th>
+      <th>Ссылка на видео</th>
+      <th>Статус</th>
+      <th>Результат</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Jobs}}
+    <tr>
+      <td>{{.CreatedStr}}</td>
+      <td class="mono">{{.ID}}</td>
+      <td>{{.Title}}</td>
+      <td class="url">
+        {{if .URLSafe}}<a href="{{.SourceURL}}" rel="noopener">{{.SourceURL}}</a>
+        {{else}}{{.SourceURL}}{{end}}
+      </td>
+      <td><span class="status {{.Status}}">{{.StatusRU}}</span></td>
+      <td>
+        {{if .Done}}<a href="/download/{{.ID}}">Скачать PDF</a>
+        {{else if eq .Status "error"}}<span class="error">{{.Error}}</span>
+        {{else}}—{{end}}
+      </td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p>Задач пока нет. <a href="/">Создать первую</a>.</p>
+{{end}}
+{{end}}
