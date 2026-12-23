@@ -1,0 +1,41 @@
+# Go
+/bin/
+*.exe
+*.test
+*.out
+coverage.out
+
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/*.tfplan
+terraform/crash.log
+terraform/crash.*.log
+terraform/*.tfvars
+!terraform/terraform.tfvars.example
+terraform/override.tf
+terraform/override.tf.json
+terraform/*_override.tf
+terraform/*_override.tf.json
+.terraformrc
+terraform.rc
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# секреты / окружение
+.env
+.env.*
+*.pem
+*.key
+
+# сгенерированное
+*.pdf
+tmp/
