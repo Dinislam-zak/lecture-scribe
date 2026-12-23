@@ -7,6 +7,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/credentials v1.22.3
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.3
 	github.com/aws/aws-sdk-go-v2/service/sqs v1.55.3
+	github.com/go-pdf/fpdf v0.9.0
 	github.com/google/uuid v1.6.0
 	github.com/ydb-platform/ydb-go-sdk/v3 v3.160.2
 	github.com/ydb-platform/ydb-go-yc v0.12.5
